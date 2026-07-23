@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام إدارة البضائع والمخزون</title>
+    <!-- مكتبة الـ QR Code -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #2c3e50;
+            --border-color: #e2e8f0;
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --table-header-bg: #f8fafc;
+            --modal-overlay: rgba(0, 0, 0, 0.5);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --border-color: #334155;
+            --primary-color: #38bdf8;
+            --primary-hover: #0284c7;
+            --success-color: #34d399;
+            --warning-color: #fbbf24;
+            --danger-color: #f87171;
+            --table-header-bg: #334155;
+            --modal-overlay: rgba(0, 0, 0, 0.75);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            transition: background-color 0.2s, color 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 15px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        header h1 { font-size: 1.5rem; }
+
+        .header-btns {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        @media (min-width: 640px) {
+            header h1 { font-size: 1.8rem; }
+            .header-btns { width: auto; }
+        }
+
+        .btn {
+            background-color: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            flex: 1;
+        }
+
+        .btn-inventory { background-color: var(--success-color); color: white; border: none; }
+        .btn-qr { background-color: var(--primary-color); color: white; border: none; }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 480px) {
+            .form-grid { grid-template-columns: 1fr 1fr; }
+            .form-group-full { grid-column: span 2; }
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label { font-size: 0.85rem; font-weight: 600; }
+
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            outline: none;
+            font-size: 0.95rem;
+            width: 100%;
+        }
+
+        .btn-add {
+            background-color: var(--primary-color);
+            color: #fff;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            width: 100%;
+        }
+
+        .btn-add.editing { background-color: var(--warning-color); color: #000; }
+
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        th, td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); font-size: 0.9rem; }
+        th { background-color: var(--table-header-bg); font-weight: bold; }
+
+        .actions-cell { display: flex; gap: 6px; }
+        .btn-edit { background-color: var(--warning-color); color: #000; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+        .btn-delete { background-color: var(--danger-color); color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: var(--modal-overlay);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .close-btn { background: none; border: none; font-size: 1.6rem; cursor: pointer; color: var(--text-color); }
+
+        #qrcode-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 15px auto;
+            padding: 10px;
+            background: #ffffff;
+            border-radius: 8px;
+            min-height: 180px;
+            width: fit-content;
+        }
+
+        .inventory-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .stat-box { background-color: var(--bg-color); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .stat-box h4 { font-size: 0.75rem; opacity: 0.8; margin-bottom: 4px; }
+        .stat-box p { font-size: 1.1rem; font-weight: bold; }
+        .profit-positive { color: var(--success-color) !important; }
+        .profit-negative { color: var(--danger-color) !important; }
+        .qr-actions { display: flex; gap: 8px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>إدارة المخزون والمبيعات</h1>
+            <div class="header-btns">
+                <button class="btn btn-qr" onclick="openQrModal()">🔗 مشاركة عبر QR</button>
+                <button class="btn btn-inventory" onclick="openInventoryModal()">📊 تقرير الجرد</button>
+                <button class="btn" id="themeToggleBtn" onclick="toggleTheme()">الوضع المظلم 🌙</button>
+            </div>
+        </header>
+
+        <!-- نموذج إدخال/تعديل البيانات -->
+        <div class="card">
+            <form id="itemForm" onsubmit="handleFormSubmit(event)">
+                <input type="hidden" id="editItemId" value="">
+                <div class="form-grid">
+                    <div class="form-group form-group-full">
+                        <label for="itemName">اسم المادة</label>
+                        <input type="text" id="itemName" required placeholder="مثال: حاسوب محمول">
+                    </div>
+                    <div class="form-group">
+                        <label for="buyQty">عدد الشراء</label>
+                        <input type="number" id="buyQty" min="0" required placeholder="0" oninput="calculateRemaining()">
+                    </div>
+                    <div class="form-group">
+                        <label for="sellQty">عدد البيع</label>
+                        <input type="number" id="sellQty" min="0" required placeholder="0" oninput="calculateRemaining()">
+                    </div>
+                    <div class="form-group">
+                        <label for="remainingQty">المتبقي</label>
+                        <input type="number" id="remainingQty" readonly placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="buyPrice">سعر الشراء</label>
+                        <input type="number" step="0.01" id="buyPrice" min="0" required placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label for="sellPrice">سعر البيع</label>
+                        <input type="number" step="0.01" id="sellPrice" min="0" required placeholder="0.00">
+                    </div>
+                </div>
+                <button type="submit" id="submitBtn" class="btn-add">إضافة المادة</button>
+            </form>
+        </div>
+
+        <!-- جدول المخزون -->
+        <div class="card table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>التاريخ</th>
+                        <th>المادة</th>
+                        <th>عدد الشراء</th>
+                        <th>عدد البيع</th>
+                        <th>المتبقي</th>
+                        <th>سعر الشراء</th>
+                        <th>سعر البيع</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- نافذة الـ QR ونقل البيانات -->
+    <div class="modal" id="qrModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>فتح الموقع ونقل البيانات</h2>
+                <button class="close-btn" onclick="closeQrModal()">&times;</button>
+            </div>
+            
+            <p style="font-size: 0.85rem; opacity: 0.9;">امسح الكود بالكاميرا ليفتح الموقع مباشرة على الجهاز الآخر مع تحميل كافة البيانات تلقائياً:</p>
+            
+            <div id="qrcode-container"></div>
+            
+            <div class="qr-actions">
+                <button class="btn" onclick="copyShareUrl()">🔗 نسخ الرابط المباشر</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة الجرد -->
+    <div class="modal" id="inventoryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>تقرير الجرد العام</h2>
+                <button class="close-btn" onclick="closeInventoryModal()">&times;</button>
+            </div>
+            <div class="inventory-stats">
+                <div class="stat-box"><h4>عدد المواد</h4><p id="statItemsCount">0</p></div>
+                <div class="stat-box"><h4>قطع الشراء</h4><p id="statBuyQty">0</p></div>
+                <div class="stat-box"><h4>قطع البيع</h4><p id="statSellQty">0</p></div>
+                <div class="stat-box"><h4>المتبقي</h4><p id="statRemainingQty">0</p></div>
+                <div class="stat-box"><h4>تكلفة الشراء</h4><p id="statTotalBuyCost">$0.00</p></div>
+                <div class="stat-box"><h4>إيراد المبيعات</h4><p id="statTotalSellRevenue">$0.00</p></div>
+                <div class="stat-box"><h4 id="statProfitLabel">الأرباح المحققة</h4><p id="statProfit" class="profit-positive">$0.00</p></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let inventoryData = JSON.parse(localStorage.getItem('my_inventory_data')) || [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkUrlForData(); // التحقق مما إذا كان الموقع مفتوحاً عبر رابط الـ QR يحتوي على بيانات
+            initTheme();
+            renderTable();
+        });
+
+        // قراءة البيانات تلقائياً عند فتح رابط الـ QR على الجهاز الجديد
+        function checkUrlForData() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const dataParam = urlParams.get('data');
+
+            if (dataParam) {
+                try {
+                    const decodedData = JSON.parse(decodeURIComponent(dataParam));
+                    if (Array.isArray(decodedData)) {
+                        inventoryData = decodedData;
+                        saveDataToLocalStorage();
+                        alert('تم فتح الموقع واستيراد البيانات بنجاح! 🎉');
+                        // تنظيف رابط URL بدون إعادة تحميل الصفحة
+                        window.history.replaceState({}, document.title, window.location.pathname);
+                    }
+                } catch (e) {
+                    console.error("خطأ في قراءة بيانات الرابط", e);
+                }
+            }
+        }
+
+        function saveDataToLocalStorage() {
+            localStorage.setItem('my_inventory_data', JSON.stringify(inventoryData));
+        }
+
+        function calculateRemaining() {
+            const buyQty = parseFloat(document.getElementById('buyQty').value) || 0;
+            const sellQty = parseFloat(document.getElementById('sellQty').value) || 0;
+            document.getElementById('remainingQty').value = Math.max(0, buyQty - sellQty);
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const editId = document.getElementById('editItemId').value;
+            const name = document.getElementById('itemName').value;
+            const buyQty = parseFloat(document.getElementById('buyQty').value) || 0;
+            const sellQty = parseFloat(document.getElementById('sellQty').value) || 0;
+            const remainingQty = parseFloat(document.getElementById('remainingQty').value) || 0;
+            const buyPrice = parseFloat(document.getElementById('buyPrice').value) || 0;
+            const sellPrice = parseFloat(document.getElementById('sellPrice').value) || 0;
+
+            if (editId) {
+                const index = inventoryData.findIndex(item => item.id == editId);
+                if (index !== -1) {
+                    inventoryData[index] = { ...inventoryData[index], name, buyQty, sellQty, remainingQty, buyPrice, sellPrice };
+                }
+            } else {
+                inventoryData.push({ id: Date.now(), date: new Date().toISOString(), name, buyQty, sellQty, remainingQty, buyPrice, sellPrice });
+            }
+
+            saveDataToLocalStorage();
+            resetForm();
+            renderTable();
+        }
+
+        function startEdit(id) {
+            const item = inventoryData.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('editItemId').value = item.id;
+            document.getElementById('itemName').value = item.name;
+            document.getElementById('buyQty').value = item.buyQty;
+            document.getElementById('sellQty').value = item.sellQty;
+            document.getElementById('remainingQty').value = item.remainingQty;
+            document.getElementById('buyPrice').value = item.buyPrice;
+            document.getElementById('sellPrice').value = item.sellPrice;
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.textContent = 'حفظ التعديلات ✏️';
+            submitBtn.classList.add('editing');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            document.getElementById('itemForm').reset();
+            document.getElementById('editItemId').value = '';
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.textContent = 'إضافة المادة';
+            submitBtn.classList.remove('editing');
+        }
+
+        function deleteItem(id) {
+            inventoryData = inventoryData.filter(item => item.id !== id);
+            if (document.getElementById('editItemId').value == id) resetForm();
+            saveDataToLocalStorage();
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('inventoryTable');
+            tbody.innerHTML = '';
+            inventoryData.forEach(item => {
+                const dateStr = new Date(item.date).toLocaleDateString('ar-EG');
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${dateStr}</td>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.buyQty}</td>
+                    <td>${item.sellQty}</td>
+                    <td>${item.remainingQty}</td>
+                    <td>$${item.buyPrice.toFixed(2)}</td>
+                    <td>$${item.sellPrice.toFixed(2)}</td>
+                    <td class="actions-cell">
+                        <button class="btn-edit" onclick="startEdit(${item.id})">تعديل</button>
+                        <button class="btn-delete" onclick="deleteItem(${item.id})">حذف</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // إنشاء رابط يحتوي على اسم الموقع وحمولة البيانات
+        function getShareableUrl() {
+            const baseUrl = window.location.href.split('?')[0]; // الحصول على رابط الصفحة الحالي بدون متغيرات
+            const encodedData = encodeURIComponent(JSON.stringify(inventoryData));
+            return `${baseUrl}?data=${encodedData}`;
+        }
+
+        function openQrModal() {
+            document.getElementById('qrModal').style.display = 'flex';
+            const container = document.getElementById('qrcode-container');
+            container.innerHTML = '';
+
+            if (inventoryData.length === 0) {
+                container.innerHTML = "<p style='color:#666;'>لا توجد بيانات حالياً لتوليد QR.</p>";
+                return;
+            }
+
+            const fullUrl = getShareableUrl();
+
+            // إنتاج الـ QR يحمل رابط ويب (URL) صريح
+            if (typeof QRCode !== 'undefined') {
+                try {
+                    new QRCode(container, {
+                        text: fullUrl,
+                        width: 200,
+                        height: 200,
+                        correctLevel: QRCode.CorrectLevel.L
+                    });
+                } catch (e) {
+                    generateFallbackQR(container, fullUrl);
+                }
+            } else {
+                generateFallbackQR(container, fullUrl);
+            }
+        }
+
+        function generateFallbackQR(container, url) {
+            const qrImg = document.createElement('img');
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+            qrImg.alt = "QR Code";
+            qrImg.style.maxWidth = "100%";
+            container.appendChild(qrImg);
+        }
+
+        function copyShareUrl() {
+            navigator.clipboard.writeText(getShareableUrl()).then(() => {
+                alert('تم نسخ الرابط المباشر للموقع مع البيانات! 👍');
+            });
+        }
+
+        function closeQrModal() { document.getElementById('qrModal').style.display = 'none'; }
+
+        function openInventoryModal() {
+            document.getElementById('inventoryModal').style.display = 'flex';
+            runInventory();
+        }
+
+        function closeInventoryModal() { document.getElementById('inventoryModal').style.display = 'none'; }
+
+        function runInventory() {
+            let totalBuyQty = 0, totalSellQty = 0, totalRemainingQty = 0;
+            let totalBuyCost = 0, totalSellRevenue = 0, profit = 0;
+
+            inventoryData.forEach(item => {
+                totalBuyQty += item.buyQty;
+                totalSellQty += item.sellQty;
+                totalRemainingQty += item.remainingQty;
+                totalBuyCost += (item.buyQty * item.buyPrice);
+                totalSellRevenue += (item.sellQty * item.sellPrice);
+                profit += (item.sellQty * (item.sellPrice - item.buyPrice));
+            });
+
+            document.getElementById('statItemsCount').textContent = inventoryData.length;
+            document.getElementById('statBuyQty').textContent = totalBuyQty;
+            document.getElementById('statSellQty').textContent = totalSellQty;
+            document.getElementById('statRemainingQty').textContent = totalRemainingQty;
+            document.getElementById('statTotalBuyCost').textContent = `$${totalBuyCost.toFixed(2)}`;
+            document.getElementById('statTotalSellRevenue').textContent = `$${totalSellRevenue.toFixed(2)}`;
+            
+            const profitElem = document.getElementById('statProfit');
+            const profitLabelElem = document.getElementById('statProfitLabel');
+
+            if (profit < 0) {
+                profitLabelElem.textContent = "إجمالي الخسارة";
+                profitElem.textContent = `$${Math.abs(profit).toFixed(2)}`;
+                profitElem.className = "profit-negative";
+            } else {
+                profitLabelElem.textContent = "الأرباح المحققة";
+                profitElem.textContent = `$${profit.toFixed(2)}`;
+                profitElem.className = "profit-positive";
+            }
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeToggleBtn').textContent = 'الوضع الفاتح ☀️';
+            }
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const btn = document.getElementById('themeToggleBtn');
+            if (currentTheme === 'dark') {
+                document.documentElement.removeAttribute('data-theme');
+                localStorage.setItem('theme', 'light');
+                btn.textContent = 'الوضع المظلم 🌙';
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+                btn.textContent = 'الوضع الفاتح ☀️';
+            }
+        }
+    </script>
+</body>
+</html>
