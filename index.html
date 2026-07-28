@@ -116,6 +116,12 @@
             margin-bottom: 15px;
         }
 
+        .date-selects {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 1fr;
+            gap: 6px;
+        }
+
         @media (max-width: 480px) {
             .form-grid { grid-template-columns: 1fr 1fr; }
             .form-group-full { grid-column: span 2; }
@@ -189,7 +195,7 @@
             background-color: var(--card-bg);
             border-radius: 12px;
             padding: 20px;
-            max-width: 500px;
+            max-width: 600px;
             width: 100%;
             max-height: 90vh;
             overflow-y: auto;
@@ -222,17 +228,17 @@
 
         .inventory-stats {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
             gap: 10px;
             margin: 15px 0;
         }
 
         .stat-box { background-color: var(--bg-color); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); }
         .stat-box h4 { font-size: 0.75rem; opacity: 0.8; margin-bottom: 4px; }
-        .stat-box p { font-size: 1.1rem; font-weight: bold; }
+        .stat-box p { font-size: 1.05rem; font-weight: bold; }
         .profit-positive { color: var(--success-color) !important; }
         .profit-negative { color: var(--danger-color) !important; }
-        .qr-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .currency-tag { font-size: 0.75rem; color: #888; font-weight: normal; }
     </style>
 </head>
 <body>
@@ -256,6 +262,17 @@
                         <label for="itemName">اسم المادة</label>
                         <input type="text" id="itemName" required placeholder="مثال: حاسوب محمول">
                     </div>
+
+                    <!-- اختيار التاريخ اليدوي (يوم/شهر/سنة) -->
+                    <div class="form-group form-group-full">
+                        <label>تاريخ الإدخال (اليوم / الشهر / السنة)</label>
+                        <div class="date-selects">
+                            <select id="entryDay" required></select>
+                            <select id="entryMonth" required></select>
+                            <select id="entryYear" required></select>
+                        </div>
+                    </div>
+
                     <div class="form-group">
                         <label for="buyQty">عدد الشراء</label>
                         <input type="number" id="buyQty" min="0" required placeholder="0" oninput="calculateRemaining()">
@@ -269,12 +286,19 @@
                         <input type="number" id="remainingQty" readonly placeholder="0">
                     </div>
                     <div class="form-group">
+                        <label for="currency">العملة المستخدمة</label>
+                        <select id="currency" required>
+                            <option value="IQD">د.ع (دينار عراقي)</option>
+                            <option value="USD">$ (دولار أمريكي)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label for="buyPrice">سعر الشراء</label>
-                        <input type="number" step="0.01" id="buyPrice" min="0" required placeholder="0.00">
+                        <input type="number" step="any" id="buyPrice" min="0" required placeholder="0">
                     </div>
                     <div class="form-group">
                         <label for="sellPrice">سعر البيع</label>
-                        <input type="number" step="0.01" id="sellPrice" min="0" required placeholder="0.00">
+                        <input type="number" step="any" id="sellPrice" min="0" required placeholder="0">
                     </div>
                 </div>
                 <button type="submit" id="submitBtn" class="btn-add">إضافة المادة</button>
@@ -308,14 +332,9 @@
                 <h2>فتح الموقع ونقل البيانات</h2>
                 <button class="close-btn" onclick="closeQrModal()">&times;</button>
             </div>
-            
             <p style="font-size: 0.85rem; opacity: 0.9;">امسح الكود بالكاميرا ليفتح الموقع مباشرة على الجهاز الآخر مع تحميل كافة البيانات تلقائياً:</p>
-            
             <div id="qrcode-container"></div>
-            
-            <div class="qr-actions">
-                <button class="btn" onclick="copyShareUrl()">🔗 نسخ الرابط المباشر</button>
-            </div>
+            <button class="btn" onclick="copyShareUrl()">🔗 نسخ الرابط المباشر</button>
         </div>
     </div>
 
@@ -331,9 +350,23 @@
                 <div class="stat-box"><h4>قطع الشراء</h4><p id="statBuyQty">0</p></div>
                 <div class="stat-box"><h4>قطع البيع</h4><p id="statSellQty">0</p></div>
                 <div class="stat-box"><h4>المتبقي</h4><p id="statRemainingQty">0</p></div>
-                <div class="stat-box"><h4>تكلفة الشراء</h4><p id="statTotalBuyCost">$0.00</p></div>
-                <div class="stat-box"><h4>إيراد المبيعات</h4><p id="statTotalSellRevenue">$0.00</p></div>
-                <div class="stat-box"><h4 id="statProfitLabel">الأرباح المحققة</h4><p id="statProfit" class="profit-positive">$0.00</p></div>
+                
+                <!-- تفاصيل التكلفة والإيراد بالأرقام المنفصلة للعملات -->
+                <div class="stat-box">
+                    <h4>تكلفة الشراء</h4>
+                    <p id="statTotalBuyCostIQD">0 د.ع</p>
+                    <p id="statTotalBuyCostUSD" class="currency-tag">$0</p>
+                </div>
+                <div class="stat-box">
+                    <h4>إيراد المبيعات</h4>
+                    <p id="statTotalSellRevenueIQD">0 د.ع</p>
+                    <p id="statTotalSellRevenueUSD" class="currency-tag">$0</p>
+                </div>
+                <div class="stat-box">
+                    <h4 id="statProfitLabel">الأرباح المحققة</h4>
+                    <p id="statProfitIQD" class="profit-positive">0 د.ع</p>
+                    <p id="statProfitUSD" class="currency-tag">$0</p>
+                </div>
             </div>
         </div>
     </div>
@@ -341,13 +374,56 @@
     <script>
         let inventoryData = JSON.parse(localStorage.getItem('my_inventory_data')) || [];
 
+        const monthNames = [
+            "يناير (1)", "فبراير (2)", "مارس (3)", "أبريل (4)", "مايو (5)", "يونيو (6)",
+            "يوليو (7)", "أغسطس (8)", "سبتمبر (9)", "أكتوبر (10)", "نوفمبر (11)", "ديسمبر (12)"
+        ];
+
         document.addEventListener('DOMContentLoaded', () => {
-            checkUrlForData(); // التحقق مما إذا كان الموقع مفتوحاً عبر رابط الـ QR يحتوي على بيانات
+            initDateDropdowns();
+            checkUrlForData();
             initTheme();
             renderTable();
         });
 
-        // قراءة البيانات تلقائياً عند فتح رابط الـ QR على الجهاز الجديد
+        // تعبئة قوائم اليوم والشهر والسنة وتحديد اليوم الحالي
+        function initDateDropdowns() {
+            const daySelect = document.getElementById('entryDay');
+            const monthSelect = document.getElementById('entryMonth');
+            const yearSelect = document.getElementById('entryYear');
+
+            const now = new Date();
+
+            // تعبئة الأيام (1 - 31)
+            daySelect.innerHTML = '';
+            for (let i = 1; i <= 31; i++) {
+                daySelect.add(new Option(i, i));
+            }
+
+            // تعبئة الأشهر
+            monthSelect.innerHTML = '';
+            monthNames.forEach((month, index) => {
+                monthSelect.add(new Option(month, index + 1));
+            });
+
+            // تعبئة السنوات (2020 إلى 2035)
+            yearSelect.innerHTML = '';
+            const currentYear = now.getFullYear();
+            for (let y = currentYear - 5; y <= currentYear + 10; y++) {
+                yearSelect.add(new Option(y, y));
+            }
+
+            // تعيين التاريخ الحالي افتراضياً
+            resetDateToCurrent();
+        }
+
+        function resetDateToCurrent() {
+            const now = new Date();
+            document.getElementById('entryDay').value = now.getDate();
+            document.getElementById('entryMonth').value = now.getMonth() + 1;
+            document.getElementById('entryYear').value = now.getFullYear();
+        }
+
         function checkUrlForData() {
             const urlParams = new URLSearchParams(window.location.search);
             const dataParam = urlParams.get('data');
@@ -359,7 +435,6 @@
                         inventoryData = decodedData;
                         saveDataToLocalStorage();
                         alert('تم فتح الموقع واستيراد البيانات بنجاح! 🎉');
-                        // تنظيف رابط URL بدون إعادة تحميل الصفحة
                         window.history.replaceState({}, document.title, window.location.pathname);
                     }
                 } catch (e) {
@@ -382,19 +457,27 @@
             event.preventDefault();
             const editId = document.getElementById('editItemId').value;
             const name = document.getElementById('itemName').value;
+
+            // أخذ التاريخ المحدد يدوياً
+            const day = document.getElementById('entryDay').value;
+            const month = document.getElementById('entryMonth').value;
+            const year = document.getElementById('entryYear').value;
+            const customDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
             const buyQty = parseFloat(document.getElementById('buyQty').value) || 0;
             const sellQty = parseFloat(document.getElementById('sellQty').value) || 0;
             const remainingQty = parseFloat(document.getElementById('remainingQty').value) || 0;
+            const currency = document.getElementById('currency').value;
             const buyPrice = parseFloat(document.getElementById('buyPrice').value) || 0;
             const sellPrice = parseFloat(document.getElementById('sellPrice').value) || 0;
 
             if (editId) {
                 const index = inventoryData.findIndex(item => item.id == editId);
                 if (index !== -1) {
-                    inventoryData[index] = { ...inventoryData[index], name, buyQty, sellQty, remainingQty, buyPrice, sellPrice };
+                    inventoryData[index] = { ...inventoryData[index], date: customDate, name, buyQty, sellQty, remainingQty, currency, buyPrice, sellPrice };
                 }
             } else {
-                inventoryData.push({ id: Date.now(), date: new Date().toISOString(), name, buyQty, sellQty, remainingQty, buyPrice, sellPrice });
+                inventoryData.push({ id: Date.now(), date: customDate, name, buyQty, sellQty, remainingQty, currency, buyPrice, sellPrice });
             }
 
             saveDataToLocalStorage();
@@ -408,9 +491,21 @@
 
             document.getElementById('editItemId').value = item.id;
             document.getElementById('itemName').value = item.name;
+
+            // تفكيك التاريخ وضبط خيارات اليوم والشهر والسنة
+            if (item.date) {
+                const parts = item.date.split('-');
+                if (parts.length === 3) {
+                    document.getElementById('entryYear').value = parseInt(parts[0]);
+                    document.getElementById('entryMonth').value = parseInt(parts[1]);
+                    document.getElementById('entryDay').value = parseInt(parts[2]);
+                }
+            }
+
             document.getElementById('buyQty').value = item.buyQty;
             document.getElementById('sellQty').value = item.sellQty;
             document.getElementById('remainingQty').value = item.remainingQty;
+            document.getElementById('currency').value = item.currency || 'IQD';
             document.getElementById('buyPrice').value = item.buyPrice;
             document.getElementById('sellPrice').value = item.sellPrice;
 
@@ -423,6 +518,7 @@
         function resetForm() {
             document.getElementById('itemForm').reset();
             document.getElementById('editItemId').value = '';
+            resetDateToCurrent();
             const submitBtn = document.getElementById('submitBtn');
             submitBtn.textContent = 'إضافة المادة';
             submitBtn.classList.remove('editing');
@@ -435,20 +531,28 @@
             renderTable();
         }
 
+        function formatCurrency(amount, currency) {
+            if (currency === 'USD') {
+                return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+            } else {
+                return `${amount.toLocaleString('ar-IQ')} د.ع`;
+            }
+        }
+
         function renderTable() {
             const tbody = document.getElementById('inventoryTable');
             tbody.innerHTML = '';
             inventoryData.forEach(item => {
-                const dateStr = new Date(item.date).toLocaleDateString('ar-EG');
+                const curr = item.currency || 'IQD';
                 const row = document.createElement('tr');
                 row.innerHTML = `
-                    <td>${dateStr}</td>
+                    <td>${item.date}</td>
                     <td><strong>${item.name}</strong></td>
                     <td>${item.buyQty}</td>
                     <td>${item.sellQty}</td>
                     <td>${item.remainingQty}</td>
-                    <td>$${item.buyPrice.toFixed(2)}</td>
-                    <td>$${item.sellPrice.toFixed(2)}</td>
+                    <td>${formatCurrency(item.buyPrice, curr)}</td>
+                    <td>${formatCurrency(item.sellPrice, curr)}</td>
                     <td class="actions-cell">
                         <button class="btn-edit" onclick="startEdit(${item.id})">تعديل</button>
                         <button class="btn-delete" onclick="deleteItem(${item.id})">حذف</button>
@@ -458,9 +562,8 @@
             });
         }
 
-        // إنشاء رابط يحتوي على اسم الموقع وحمولة البيانات
         function getShareableUrl() {
-            const baseUrl = window.location.href.split('?')[0]; // الحصول على رابط الصفحة الحالي بدون متغيرات
+            const baseUrl = window.location.href.split('?')[0];
             const encodedData = encodeURIComponent(JSON.stringify(inventoryData));
             return `${baseUrl}?data=${encodedData}`;
         }
@@ -477,7 +580,6 @@
 
             const fullUrl = getShareableUrl();
 
-            // إنتاج الـ QR يحمل رابط ويب (URL) صريح
             if (typeof QRCode !== 'undefined') {
                 try {
                     new QRCode(container, {
@@ -519,36 +621,43 @@
 
         function runInventory() {
             let totalBuyQty = 0, totalSellQty = 0, totalRemainingQty = 0;
-            let totalBuyCost = 0, totalSellRevenue = 0, profit = 0;
+            
+            // حسابات التكلفة والإيرادات منفصلة لكل عملة
+            let buyCostIQD = 0, buyCostUSD = 0;
+            let sellRevIQD = 0, sellRevUSD = 0;
+            let profitIQD = 0, profitUSD = 0;
 
             inventoryData.forEach(item => {
+                const curr = item.currency || 'IQD';
                 totalBuyQty += item.buyQty;
                 totalSellQty += item.sellQty;
                 totalRemainingQty += item.remainingQty;
-                totalBuyCost += (item.buyQty * item.buyPrice);
-                totalSellRevenue += (item.sellQty * item.sellPrice);
-                profit += (item.sellQty * (item.sellPrice - item.buyPrice));
+
+                if (curr === 'USD') {
+                    buyCostUSD += (item.buyQty * item.buyPrice);
+                    sellRevUSD += (item.sellQty * item.sellPrice);
+                    profitUSD += (item.sellQty * (item.sellPrice - item.buyPrice));
+                } else {
+                    buyCostIQD += (item.buyQty * item.buyPrice);
+                    sellRevIQD += (item.sellQty * item.sellPrice);
+                    profitIQD += (item.sellQty * (item.sellPrice - item.buyPrice));
+                }
             });
 
             document.getElementById('statItemsCount').textContent = inventoryData.length;
             document.getElementById('statBuyQty').textContent = totalBuyQty;
             document.getElementById('statSellQty').textContent = totalSellQty;
             document.getElementById('statRemainingQty').textContent = totalRemainingQty;
-            document.getElementById('statTotalBuyCost').textContent = `$${totalBuyCost.toFixed(2)}`;
-            document.getElementById('statTotalSellRevenue').textContent = `$${totalSellRevenue.toFixed(2)}`;
-            
-            const profitElem = document.getElementById('statProfit');
-            const profitLabelElem = document.getElementById('statProfitLabel');
 
-            if (profit < 0) {
-                profitLabelElem.textContent = "إجمالي الخسارة";
-                profitElem.textContent = `$${Math.abs(profit).toFixed(2)}`;
-                profitElem.className = "profit-negative";
-            } else {
-                profitLabelElem.textContent = "الأرباح المحققة";
-                profitElem.textContent = `$${profit.toFixed(2)}`;
-                profitElem.className = "profit-positive";
-            }
+            // عرض المبالغ بالتفصيل للعملتين
+            document.getElementById('statTotalBuyCostIQD').textContent = formatCurrency(buyCostIQD, 'IQD');
+            document.getElementById('statTotalBuyCostUSD').textContent = formatCurrency(buyCostUSD, 'USD');
+
+            document.getElementById('statTotalSellRevenueIQD').textContent = formatCurrency(sellRevIQD, 'IQD');
+            document.getElementById('statTotalSellRevenueUSD').textContent = formatCurrency(sellRevUSD, 'USD');
+
+            document.getElementById('statProfitIQD').textContent = formatCurrency(profitIQD, 'IQD');
+            document.getElementById('statProfitUSD').textContent = formatCurrency(profitUSD, 'USD');
         }
 
         function initTheme() {
